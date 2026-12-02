@@ -1,0 +1,96 @@
+// launch - from the pad to a circular orbit.
+// Options (all optional):
+//   alt        target orbit altitude, m                    (80000)
+//   heading    compass heading, 90 = east                  (90)
+//   turnStart  altitude to start pitching over, m          (250)
+//   turnEnd    altitude where pitch reaches 0, m           (70% of atmosphere)
+//   shape      gravity-turn curve; lower = turns earlier   (0.5)
+//   maxTwr     cap thrust-to-weight in the lower atmosphere (2.0)
+//   fairings   jettison stock fairings at this altitude, m (85% of atmosphere)
+//   minStage   never auto-stage below this stage number   (0)
+// FAR makes aerodynamics harsher than stock, so if a rocket flips, try a
+// larger shape (e.g. 0.6) or a lower maxTwr first.
+// Replaces launch.ks: the undefined "ascentthrottle1" call and the wrong
+// gravity formula (alt + R^2 instead of (alt + R)^2) are gone.
+@lazyglobal off.
+parameter p is lex().
+
+local function main {
+  local atm is max(body:atm:height, 1000).
+  local tgtAlt is opt(p, "alt", 80000).
+  local hdg is opt(p, "heading", 90).
+  local turnStart is opt(p, "turnStart", 250).
+  local turnEnd is opt(p, "turnEnd", atm * 0.7).
+  local shape is opt(p, "shape", 0.5).
+  local maxTwr is opt(p, "maxTwr", 2.0).
+  local fairingAlt is opt(p, "fairings", atm * 0.85).
+  local minStage is opt(p, "minStage", 0).
+
+  if ship:periapsis > atm {
+    say("Already in orbit - skipping launch").
+    return.
+  }
+
+  local function pitch_now {
+    if ship:altitude < turnStart { return 90. }
+    local frac is min(1, (ship:altitude - turnStart) / (turnEnd - turnStart)).
+    return max(0, 90 * (1 - frac ^ shape)).
+  }
+
+  sas off.
+  local tset is 1.
+  lock throttle to tset.
+  lock steering to heading(hdg, pitch_now()).
+
+  if ship:status = "PRELAUNCH" or ship:status = "LANDED" {
+    from { local i is 3. } until i = 0 step { set i to i - 1. } do {
+      say("Launch in " + i).
+      wait 1.
+    }
+    ensure_thrust(minStage).
+  }
+
+  clearscreen.
+  // Climb until the apoapsis reaches the target.
+  until ship:apoapsis >= tgtAlt {
+    auto_stage(minStage).
+    if ship:altitude < atm * 0.5 {
+      set tset to twr_throttle(maxTwr).
+    } else {
+      set tset to 1.
+    }
+    // Ease off as the apoapsis gets close, for accuracy.
+    if ship:apoapsis > tgtAlt * 0.95 { set tset to min(tset, 0.25). }
+    show(1, "Stage", "ascent").
+    show(2, "Pitch", round(pitch_now(), 1)).
+    show(3, "Apoapsis", round(ship:apoapsis)).
+    show(4, "Throttle", round(tset, 2)).
+    wait 0.
+  }
+  set tset to 0.
+
+  // Coast out of the atmosphere, topping up the apoapsis lost to drag.
+  local fairingsDone is false.
+  lock steering to ship:srfprograde.
+  until ship:altitude > atm {
+    if not fairingsDone and ship:altitude > fairingAlt {
+      deploy_fairings().
+      set fairingsDone to true.
+    }
+    if ship:apoapsis < tgtAlt * 0.995 { set tset to 0.2. } else { set tset to 0. }
+    show(1, "Stage", "coasting").
+    show(2, "Altitude", round(ship:altitude)).
+    show(3, "Apoapsis", round(ship:apoapsis)).
+    wait 0.
+  }
+  set tset to 0.
+  if not fairingsDone { deploy_fairings(). }
+  unlock steering.
+  unlock throttle.
+
+  say("Circularising").
+  node_circularise("ap").
+  exec_node(true, 0.1, minStage).
+  say("Orbit: " + round(ship:apoapsis) + " x " + round(ship:periapsis)).
+}
+main().
