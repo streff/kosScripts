@@ -10,31 +10,45 @@
 //   minStage   never auto-stage below this stage number   (0)
 // FAR makes aerodynamics harsher than stock, so if a rocket flips, try a
 // larger shape (e.g. 0.6) or a lower maxTwr first.
+// Airless bodies (Mun, Minmus): heights are measured from the ground
+// (radar) not sea level, turnEnd defaults to 3000 m above the ground, and
+// the pitch stays at least 20 deg until the apoapsis clears the highest
+// terrain. Use a lower "alt" there, e.g. 20000 on the Mun.
 // Replaces launch.ks: the undefined "ascentthrottle1" call and the wrong
 // gravity formula (alt + R^2 instead of (alt + R)^2) are gone.
 @lazyglobal off.
 parameter p is lex().
 
 local function main {
+  local airless is not body:atm:exists.
   local atm is max(body:atm:height, 1000).
   local tgtAlt is opt(p, "alt", 80000).
   local hdg is opt(p, "heading", 90).
   local turnStart is opt(p, "turnStart", 250).
   local turnEnd is opt(p, "turnEnd", atm * 0.7).
+  if airless {
+    set turnStart to opt(p, "turnStart", 100).
+    set turnEnd to opt(p, "turnEnd", 3000).
+    set atm to 0.
+  }
   local shape is opt(p, "shape", 0.5).
   local maxTwr is opt(p, "maxTwr", 2.0).
   local fairingAlt is opt(p, "fairings", atm * 0.85).
   local minStage is opt(p, "minStage", 0).
 
-  if ship:periapsis > atm {
+  if ship:periapsis > max(atm, safe_low_alt() * 0.5) and ship:status = "ORBITING" {
     say("Already in orbit - skipping launch").
     return.
   }
 
   local function pitch_now {
-    if ship:altitude < turnStart { return 90. }
-    local frac is min(1, (ship:altitude - turnStart) / (turnEnd - turnStart)).
-    return max(0, 90 * (1 - frac ^ shape)).
+    local h is ship:altitude.
+    if airless { set h to alt:radar. }
+    if h < turnStart { return 90. }
+    local frac is min(1, (h - turnStart) / (turnEnd - turnStart)).
+    local pch is max(0, 90 * (1 - frac ^ shape)).
+    if airless and ship:apoapsis < safe_low_alt() { set pch to max(pch, 20). }
+    return pch.
   }
 
   sas off.
@@ -54,7 +68,7 @@ local function main {
   // Climb until the apoapsis reaches the target.
   until ship:apoapsis >= tgtAlt {
     auto_stage(minStage).
-    if ship:altitude < atm * 0.5 {
+    if not airless and ship:altitude < atm * 0.5 {
       set tset to twr_throttle(maxTwr).
     } else {
       set tset to 1.

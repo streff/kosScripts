@@ -134,25 +134,19 @@ global function refine_encounter {
   return found.
 }
 
-// Fine-tune a transfer node's prograde and radial dv so the periapsis at the
-// target body comes out near tgtPe (m above the surface). Simple coordinate
-// search: try a nudge each way, keep it if it helps, shrink the step size.
-// Stops once within 2% (or 1 km). Returns the periapsis it ended up with.
-global function refine_periapsis {
-  parameter nd, tgt, tgtPe, maxIter is 60.
-  local function score {
-    if not has_encounter(nd, tgt) { return 1e12. }
-    return abs(nd:orbit:nextpatch:periapsis - tgtPe).
-  }
+// Generic node tuner: nudges the node's prograde and radial dv, keeping each
+// nudge that lowers scoreFn (a delegate returning "how wrong", lower is
+// better), with shrinking step sizes. Stops once the score is below goal.
+global function refine_node {
+  parameter nd, scoreFn, goal, steps is list(1, 0.2, 0.05), maxIter is 60.
   local function nudge {
     parameter comp, d.
     if comp = "pro" { set nd:prograde to nd:prograde + d. }
     else { set nd:radialout to nd:radialout + d. }
     wait 0.
   }
-  local goal is max(tgtPe * 0.02, 1000).
-  local best is score().
-  for stepSize in list(1, 0.2, 0.05) {
+  local best is scoreFn:call().
+  for stepSize in steps {
     local improved is true.
     local iter is 0.
     until not improved or iter > maxIter or best < goal {
@@ -162,7 +156,7 @@ global function refine_periapsis {
         for dir in list(1, -1) {
           if not improved {
             nudge(comp, dir * stepSize).
-            local s is score().
+            local s is scoreFn:call().
             if s < best {
               set best to s.
               set improved to true.
@@ -174,6 +168,93 @@ global function refine_periapsis {
       }
     }
   }
+  return best.
+}
+
+// Fine-tune a transfer node so the periapsis at the next body (tgt) comes
+// out near tgtPe (m above its surface). Stops within 2% (or 1 km).
+// Returns the periapsis it ended up with, or -1 if there's no encounter.
+global function refine_periapsis {
+  parameter nd, tgt, tgtPe, steps is list(1, 0.2, 0.05).
+  local function score {
+    if not has_encounter(nd, tgt) { return 1e12. }
+    return abs(nd:orbit:nextpatch:periapsis - tgtPe).
+  }
+  refine_node(nd, score@, max(tgtPe * 0.02, 1000), steps).
   if has_encounter(nd, tgt) { return nd:orbit:nextpatch:periapsis. }
   return -1.
+}
+
+// Seconds from now until the ship first drops to altitude altM (searching
+// up to the next periapsis). Returns -1 if it never gets that low.
+global function time_to_altitude {
+  parameter altM.
+  local t0 is time:seconds.
+  local t1 is t0 + eta:periapsis.
+  local function alt_at {
+    parameter t.
+    return (positionat(ship, t) - body:position):mag - body:radius.
+  }
+  if alt_at(t1) > altM { return -1. }
+  if ship:altitude <= altM { return 0. }
+  from { local i is 0. } until i >= 40 step { set i to i + 1. } do {
+    local mid is (t0 + t1) / 2.
+    if alt_at(mid) > altM { set t0 to mid. } else { set t1 to mid. }
+  }
+  return t0 - time:seconds.
+}
+
+// --- Return from a moon ----------------------------------------------------
+
+// Node that escapes the current moon and drops the orbit around its parent
+// to a periapsis of tgtPe (e.g. 30 km at Kerbin for re-entry). Works from
+// either orbit direction: it tries ejection times round one whole orbit and
+// keeps the one that gives the closest parent periapsis, then fine-tunes.
+// Returns the node, or false if no ejection was found.
+global function node_return {
+  parameter tgtPe.
+  local moon is ship:body.
+  local parentBody is moon:body.
+  local rMoon is moon:orbit:semimajoraxis.
+  local rPe is parentBody:radius + tgtPe.
+  // Speed we need relative to the moon once clear of it: the moon's own
+  // orbital speed minus the apoapsis speed of the drop-down orbit.
+  local vAp is sqrt(parentBody:mu * (2 / rMoon - 2 / (rMoon + rPe))).
+  local vInf is moon:orbit:velocity:orbit:mag - vAp.
+  local rShip is ship:orbit:semimajoraxis.
+  local dv is sqrt(vInf ^ 2 + 2 * moon:mu / rShip) - ship:velocity:orbit:mag.
+
+  local function miss_at {
+    parameter ut.
+    local nd is add_node(ut, 0, 0, dv).
+    local m is 1e15.
+    if nd:orbit:hasnextpatch and nd:orbit:nextpatch:body = parentBody {
+      set m to abs(nd:orbit:nextpatch:periapsis - tgtPe).
+    }
+    remove nd.
+    wait 0.
+    return m.
+  }
+  local stepT is ship:orbit:period / 36.
+  local bestT is -1.
+  local bestMiss is 1e15.
+  from { local i is 0. } until i >= 36 step { set i to i + 1. } do {
+    local ut is time:seconds + 120 + i * stepT.
+    local m is miss_at(ut).
+    if m < bestMiss { set bestMiss to m. set bestT to ut. }
+  }
+  if bestT < 0 { return false. }
+  // Refine the timing around the best sample.
+  local t is bestT - stepT.
+  local tEnd is bestT + stepT.
+  until t > tEnd {
+    if t > time:seconds + 60 {
+      local m is miss_at(t).
+      if m < bestMiss { set bestMiss to m. set bestT to t. }
+    }
+    set t to t + stepT / 8.
+  }
+  local nd is add_node(bestT, 0, 0, dv).
+  refine_periapsis(nd, parentBody, tgtPe, list(5, 1, 0.2, 0.05)).
+  return nd.
 }

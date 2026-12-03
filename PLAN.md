@@ -69,8 +69,12 @@ run.ks     start a mission by hand from the terminal
      horizontal velocity towards the spot), deorbit timed over an optional
      target, flat-spot search in metres, optional CSV log to `0:/logs`.
      Test mission: `missions/mun_land`.
-   - Still to do: return-from-moon (`grazeHome`, `gohome`), take-off from
-     the Mun surface (launch tuning for no atmosphere), `go.ks` spaceplane.
+   - Take-off and return - written, awaiting test: `launch` now handles
+     airless bodies (radar heights, terrain-safe pitch); `steps/return_home`
+     replaces grazeHome/gohome (escape burn timed and tuned for a 30 km
+     Kerbin periapsis, mid-course correction, warp to the atmosphere).
+     Test mission: `missions/mun_land_return`.
+   - Still to do: `go.ks` spaceplane; port the remaining missions.
 
 ## Testing loop
 
