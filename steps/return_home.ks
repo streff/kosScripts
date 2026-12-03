@@ -50,7 +50,10 @@ local function main {
   // 3. Warp until just above the atmosphere.
   if body:atm:exists {
     local tA is time_to_altitude(body:atm:height * 1.3).
-    if tA > 60 { warp_to_time(time:seconds + tA, 10). }
+    if tA > 60 {
+      say("Warping to the edge of the atmosphere (" + round(tA / 60) + " min)").
+      warp_to_time(time:seconds + tA, 10).
+    }
   }
   say("Ready for re-entry").
 }

@@ -52,7 +52,10 @@ local function main {
   }
 
   sas off.
-  local tset is 1.
+  // Throttle stays at 0 through the countdown: on the Mun the lander's
+  // engine is still lit from landing, so full throttle here meant lift-off
+  // on "3".
+  local tset is 0.
   lock throttle to tset.
   lock steering to heading(hdg, pitch_now()).
 
@@ -63,11 +66,17 @@ local function main {
     }
     ensure_thrust(minStage).
   }
+  set tset to 1.
+  local gearUp is false.
 
   clearscreen.
   // Climb until the apoapsis reaches the target.
   until ship:apoapsis >= tgtAlt {
     auto_stage(minStage).
+    if not gearUp and alt:radar > 100 {
+      gear off.
+      set gearUp to true.
+    }
     if not airless and ship:altitude < atm * 0.5 {
       set tset to twr_throttle(maxTwr).
     } else {
