@@ -7,7 +7,7 @@ global MISSION is list(
   lex("step", "launch", "alt", 100000),
   lex("step", "deploy", "dishTarget", "Mission Control"),
   lex("step", "set_inclination", "inc", 0),
-  lex("step", "hohmann", "target", Mun),
+  lex("step", "hohmann", "target", Mun, "pe", 100000),
   lex("step", "capture", "body", Mun, "pe", 100000),
   lex("step", "set_inclination", "inc", 90, "label", "Go polar"),
   lex("step", "science")

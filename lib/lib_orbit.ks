@@ -133,3 +133,47 @@ global function refine_encounter {
   if not found { set nd:prograde to base. }
   return found.
 }
+
+// Fine-tune a transfer node's prograde and radial dv so the periapsis at the
+// target body comes out near tgtPe (m above the surface). Simple coordinate
+// search: try a nudge each way, keep it if it helps, shrink the step size.
+// Stops once within 2% (or 1 km). Returns the periapsis it ended up with.
+global function refine_periapsis {
+  parameter nd, tgt, tgtPe, maxIter is 60.
+  local function score {
+    if not has_encounter(nd, tgt) { return 1e12. }
+    return abs(nd:orbit:nextpatch:periapsis - tgtPe).
+  }
+  local function nudge {
+    parameter comp, d.
+    if comp = "pro" { set nd:prograde to nd:prograde + d. }
+    else { set nd:radialout to nd:radialout + d. }
+    wait 0.
+  }
+  local goal is max(tgtPe * 0.02, 1000).
+  local best is score().
+  for stepSize in list(1, 0.2, 0.05) {
+    local improved is true.
+    local iter is 0.
+    until not improved or iter > maxIter or best < goal {
+      set improved to false.
+      set iter to iter + 1.
+      for comp in list("pro", "rad") {
+        for dir in list(1, -1) {
+          if not improved {
+            nudge(comp, dir * stepSize).
+            local s is score().
+            if s < best {
+              set best to s.
+              set improved to true.
+            } else {
+              nudge(comp, -dir * stepSize).
+            }
+          }
+        }
+      }
+    }
+  }
+  if has_encounter(nd, tgt) { return nd:orbit:nextpatch:periapsis. }
+  return -1.
+}
