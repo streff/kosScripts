@@ -26,9 +26,9 @@ local function main {
     say("Already landed - skipping").
     return.
   }
-  local hasTarget is p:haskey("lat") and p:haskey("lng").
+  local aimed is p:haskey("lat") and p:haskey("lng").
   local tgt is ship:geoposition.
-  if hasTarget { set tgt to latlng(p["lat"], p["lng"]). }
+  if aimed { set tgt to latlng(p["lat"], p["lng"]). }
   local lowAlt is opt(p, "pe", safe_low_alt()).
   local maxSlope is opt(p, "maxSlope", 5).
   local maxH is opt(p, "maxH", 30).
@@ -39,7 +39,7 @@ local function main {
 
   // --- 1. Deorbit -----------------------------------------------------------
   if ship:periapsis > lowAlt * 1.2 {
-    if hasTarget {
+    if aimed {
       local dt is deorbit_time(tgt, lowAlt).
       say("Deorbit timed for target, predicted miss " + round(dt["miss"] / 1000, 1) + " km").
       if dt["miss"] > 20000 {
@@ -66,7 +66,7 @@ local function main {
   lock throttle to tset.
   lock steering to ship:srfretrograde.
   wait until vang(ship:facing:vector, ship:srfretrograde:vector) < 5.
-  if hasTarget {
+  if aimed {
     // Start when the stopping distance reaches the target (or we pass it).
     local lastDist is geo_dist(ship:geoposition, tgt).
     local going is true.
@@ -98,7 +98,7 @@ local function main {
   // Pick flat ground near the aim point (re-checked closer in, when the
   // game has loaded higher-resolution terrain).
   local aim is ship:geoposition.
-  if hasTarget { set aim to tgt. }
+  if aimed { set aim to tgt. }
   local spot is find_flat_spot(aim, maxSlope).
   local rechecked is false.
 
