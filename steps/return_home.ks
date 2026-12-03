@@ -1,7 +1,7 @@
 // return_home - from orbit around a moon (Mun, Minmus) back to its parent
 // (Kerbin), arriving with a periapsis inside the atmosphere for re-entry.
 // Replaces grazeHome.ks and gohome.ks.
-// Options: pe = periapsis at homeBody, m (30000 - good for Kerbin re-entry)
+// Options: pe = periapsis at home, m (30000 - good for Kerbin re-entry)
 //          minStage (0)
 // Ends just above the atmosphere; follow it with the chutes step.
 @lazyglobal off.
@@ -24,7 +24,7 @@ local function main {
     return.
   }
 
-  // 1. Escape the moon, aimed at the right periapsis at homeBody.
+  // 1. Escape the moon, aimed at the right periapsis at home.
   if ship:body <> homeBody and ship:body:body = homeBody {
     if not (ship:orbit:hasnextpatch and ship:orbit:nextpatch:body = homeBody) {
       local nd is node_return(tgtPe).
