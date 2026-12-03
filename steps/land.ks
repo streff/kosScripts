@@ -10,7 +10,7 @@
 //   pe         deorbit periapsis, m (clears the highest terrain; 10 km on the Mun)
 //   maxSlope   flattest acceptable ground, degrees (5)
 //   maxH       max horizontal speed when moving to the spot, m/s (30)
-//   maxVs      max descent speed, m/s (80)
+//   maxVs      max descent speed, m/s (60)
 //   margin     share of spare thrust used for the descent profile (0.5);
 //              lower = slower, more cautious descent
 //   minStage   never auto-stage below this (the stage your lander is in!)
@@ -32,7 +32,7 @@ local function main {
   local lowAlt is opt(p, "pe", safe_low_alt()).
   local maxSlope is opt(p, "maxSlope", 5).
   local maxH is opt(p, "maxH", 30).
-  local maxVs is opt(p, "maxVs", 80).
+  local maxVs is opt(p, "maxVs", 60).
   local margin is opt(p, "margin", 0.5).
   local minStage is opt(p, "minStage", 0).
   local doLog is opt(p, "log", false).
@@ -136,6 +136,7 @@ local function main {
   // on top of gravity. Unlike the old scripts it uses real elapsed time, so
   // a slow loop doesn't upset the derivative term.
   local vpid is pidloop(0.8, 0.05, 0.05, -5, 5).
+  local ff is 0.
   local bnd is ship:bounds.
   local steerVec is up:vector.
   lock steering to steerVec.
@@ -165,12 +166,20 @@ local function main {
     // Vertical: descend no faster than we could stop with part of our
     // spare thrust; hold height (or climb) if low and not over the spot yet.
     local vsDes is -sqrt(2 * margin * max(accMax - gl, 0.1) * max(h - 3, 0)).
+    // Feed-forward: on the sqrt profile the lander has to decelerate at a
+    // steady margin * spare acceleration. The first test only had the PID
+    // (clamped to +/-5 m/s^2) to supply that, so it couldn't slow enough.
+    set ff to 0.
+    if vsDes > -maxVs and vsDes < -1 { set ff to margin * max(accMax - gl, 0). }
     set vsDes to max(-maxVs, min(-1, vsDes)).
     if dist > 25 {
       if h < 60 { set vsDes to 2. } else if h < 120 { set vsDes to max(vsDes, 0). }
     }
     set vpid:setpoint to vsDes.
-    local aV is gl + vpid:update(time:seconds, ship:verticalspeed).
+    // Let the PID use all the thrust there is, not a fixed +/-5 m/s^2.
+    set vpid:maxoutput to max(accMax, 1).
+    set vpid:minoutput to -gl.
+    local aV is gl + ff + vpid:update(time:seconds, ship:verticalspeed).
 
     // Total thrust acceleration wanted = vertical + horizontal correction,
     // with the tilt limited (tighter near the ground).
