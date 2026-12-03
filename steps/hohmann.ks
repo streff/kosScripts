@@ -11,8 +11,8 @@ local tgt is p["target"].
 local nd is node_hohmann(tgt).
 if tgt:istype("Body") {
   if has_encounter(nd, tgt) {
-    local pe is refine_periapsis(nd, tgt, opt(p, "pe", 30000)).
-    say("Planned " + tgt:name + " Pe: " + round(pe) + " (node " + round(nd:deltav:mag, 1) + " m/s)").
+    local plannedPe is refine_periapsis(nd, tgt, opt(p, "pe", 30000)).
+    say("Planned " + tgt:name + " Pe: " + round(plannedPe) + " (node " + round(nd:deltav:mag, 1) + " m/s)").
   } else {
     say("Warning: no encounter with " + tgt:name + " found - burning anyway").
   }
