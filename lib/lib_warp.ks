@@ -19,11 +19,11 @@ global function warp_to_time {
     set kuniverse:timewarp:mode to "RAILS".
     local rates is kuniverse:timewarp:railsratelist.
     until time:seconds >= t - 3 {
-      local left is t - time:seconds.
+      local remaining is t - time:seconds.
       // Highest rate that still leaves about 5 real seconds to go.
       local lvl is 0.
       from { local i is 1. } until i >= rates:length step { set i to i + 1. } do {
-        if left > rates[i] * 5 { set lvl to i. }
+        if remaining > rates[i] * 5 { set lvl to i. }
       }
       if kuniverse:timewarp:warp <> lvl { set kuniverse:timewarp:warp to lvl. }
       wait 0.2.
