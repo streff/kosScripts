@@ -61,10 +61,15 @@ run.ks     start a mission by hand from the terminal
    Still to do: port the remaining missions (mun_return, munLand, minreturn,
    mun_graze, mingraze, minSurvey, kerbinSurvey); maybe an in-game GUI or a
    small web page to build profiles.
-4. **Hard ones, together** - `landVert` + six PID scripts → one landing module
-   on `PIDLOOP`; `land_noat` suicide burn; `land_noat_spot` flat-spot finder;
-   return-from-moon (`grazeHome`, `gohome`); `go.ks` spaceplane. Add CSV
-   telemetry logging to `0:/logs` for tuning.
+4. **Hard ones, together**
+   - Airless landing - written, awaiting test: `steps/land` + `lib/lib_land`
+     replace land_noat, land_noat_spot, landVert and the six PID scripts.
+     One vector controller (PIDLOOP on vertical speed, proportional on
+     horizontal velocity towards the spot), deorbit timed over an optional
+     target, flat-spot search in metres, optional CSV log to `0:/logs`.
+     Test mission: `missions/mun_land`.
+   - Still to do: return-from-moon (`grazeHome`, `gohome`), take-off from
+     the Mun surface (launch tuning for no atmosphere), `go.ks` spaceplane.
 
 ## Testing loop
 
