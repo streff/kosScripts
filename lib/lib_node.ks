@@ -59,7 +59,7 @@ global function exec_node {
       lock steering to dv0.
       set holding to true.
     }
-    if ship:availablethrust = 0 and stage:number <= minStage {
+    if usable_thrust() = 0 and stage:number <= minStage {
       say("exec_node: out of thrust with " + round(nd:deltav:mag, 1) + " m/s left").
       set done to true.
     }
