@@ -29,17 +29,38 @@ global function deploy_fairings {
   return fire_events("ModuleProceduralFairing", "deploy").
 }
 
-// Start every science experiment we can.
-// Stock: ModuleScienceExperiment:DEPLOY. Kerbalism: its "Experiment" module,
-// whose PAW button is a "start" event.
+// Start (or stop) science experiments.
+// Kerbalism: each experiment is an "Experiment" module started with an
+// ACTION called "start: <name>" (its events are blank). A part can carry
+// several Experiment modules - the HECS2 has seven - so modules are walked by
+// index, because getmodule() only ever returns the first one.
+// Stock ModuleScienceExperiment parts left in your install are the surface
+// scanning arms (only useful next to a surface feature, so skipped) and the
+// soil sampler, which is only run when landed.
+//   mode:   "start" or "stop"
+//   filter: only experiments whose name contains this text ("" = all)
+// Returns the number of experiments started/stopped.
 global function run_science {
+  parameter mode is "start", filter is "".
   local n is 0.
-  for m in ship:modulesnamed("ModuleScienceExperiment") {
-    if not m:inoperable and not m:hasdata {
-      m:deploy().
-      set n to n + 1.
+  local landed is ship:status = "LANDED" or ship:status = "SPLASHED".
+  for pt in ship:parts {
+    from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+      local m is pt:getmodulebyindex(i).
+      if m:name = "Experiment" {
+        for act in m:allactionnames {
+          if act:startswith(mode + ":") and act:contains(filter) {
+            m:doaction(act, true).
+            set n to n + 1.
+          }
+        }
+      } else if m:name = "ModuleScienceExperiment" and mode = "start" and landed {
+        if m:hasaction("take sample") and not m:hasdata {
+          m:deploy().
+          set n to n + 1.
+        }
+      }
     }
   }
-  set n to n + fire_events("Experiment", "start").
   return n.
 }
