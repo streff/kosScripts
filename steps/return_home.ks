@@ -10,8 +10,14 @@ parameter p is lex().
 local function main {
   local tgtPe is opt(p, "pe", 30000).
   local minStage is opt(p, "minStage", 0).
+  // Home is the planet: the body we're orbiting if that's a planet (its
+  // parent is the Sun), otherwise our moon's parent. Working it out this way
+  // means a reboot part-way home (already in Kerbin's SOI) carries on to
+  // Kerbin instead of treating Kerbin as the moon to escape from.
   local homeBody is ship:body.
-  if ship:body:hasbody { set homeBody to ship:body:body. }
+  if ship:body:hasbody and ship:body:body <> Sun { set homeBody to ship:body:body. }
+  if p:haskey("home") { set homeBody to p["home"]. }
+  if ship:body = homeBody { say("Already in " + homeBody:name + " SOI - continuing home"). }
 
   if ship:status = "LANDED" or ship:status = "SPLASHED" {
     say("return_home: launch into orbit first").
