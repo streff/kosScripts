@@ -49,3 +49,33 @@ global function fire_events {
   }
   return n.
 }
+
+// --- Telemetry log ----------------------------------------------------------
+// Writes CSV lines straight to the Archive (0:/logs/) while there's a link to
+// KSC, so the data survives a crash. Without a link it writes to the ship's
+// disk (1:/logs/) instead, and tlog_flush() copies that across later.
+global TLOG_NAME is "".
+
+global function tlog_start {
+  parameter name, header.
+  set TLOG_NAME to name + "_" + round(time:seconds) + ".csv".
+  if not exists("1:/logs") { createdir("1:/logs"). }
+  tlog(header).
+}
+
+global function tlog {
+  parameter line.
+  if TLOG_NAME = "" { return. }
+  if homeconnection:isconnected {
+    log line to "0:/logs/" + TLOG_NAME.
+  } else if core:volume:freespace > 2000 {
+    log line to "1:/logs/" + TLOG_NAME.
+  }
+}
+
+global function tlog_flush {
+  if TLOG_NAME <> "" and homeconnection:isconnected and exists("1:/logs/" + TLOG_NAME) {
+    copypath("1:/logs/" + TLOG_NAME, "0:/logs/" + TLOG_NAME + ".offline").
+    deletepath("1:/logs/" + TLOG_NAME).
+  }
+}

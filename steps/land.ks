@@ -84,9 +84,25 @@ local function main {
     wait until eta:periapsis <= brakeTime / 2 or alt:radar < 2000.
   }
   say("Braking").
+  local lastLog is 0.
+  local function log_row {
+    parameter phase, h, vsDes, dist, tilt.
+    if doLog and time:seconds - lastLog >= 0.5 {
+      tlog(round(missiontime, 1) + "," + phase + "," + round(h, 1) + "," + round(alt:radar, 1) + ","
+        + round(ship:verticalspeed, 2) + "," + round(vsDes, 2) + "," + round(ship:groundspeed, 2) + ","
+        + round(dist, 1) + "," + round(tset, 3) + "," + round(tilt, 1) + ","
+        + round(max_accel(), 2) + "," + round(local_g(), 3) + "," + homeconnection:isconnected).
+      set lastLog to time:seconds.
+    }
+  }
+  if doLog {
+    tlog_start("land", "t,phase,h,radar,vs,vsDes,gs,dist,throttle,tilt,accMax,g,link").
+    say("Logging to " + TLOG_NAME, false).
+  }
   set tset to 1.
   until ship:groundspeed < 15 or (alt:radar < 300 and ship:verticalspeed < -10) {
     auto_stage(minStage).
+    log_row("brake", alt:radar, 0, 0, vang(up:vector, ship:facing:vector)).
     show(1, "Phase", "braking").
     show(2, "Ground speed", round(ship:groundspeed, 1)).
     show(3, "Radar alt", round(alt:radar)).
@@ -110,11 +126,6 @@ local function main {
   local steerVec is up:vector.
   lock steering to steerVec.
   local gearDone is false.
-  local lastLog is 0.
-  local csvPath is "0:/logs/land_" + round(time:seconds) + ".csv".
-  if doLog and homeconnection:isconnected {
-    log "t,h,vs,vsDes,gs,dist,throttle,tilt" to csvPath.
-  }
 
   clearscreen.
   until ship:status = "LANDED" or ship:status = "SPLASHED" {
@@ -168,12 +179,7 @@ local function main {
     show(5, "To spot", round(dist) + " m").
     show(6, "Throttle", round(tset, 2)).
 
-    if doLog and time:seconds - lastLog >= 0.5 and homeconnection:isconnected {
-      log round(missiontime, 1) + "," + round(h, 1) + "," + round(ship:verticalspeed, 2) + ","
-        + round(vsDes, 2) + "," + round(ship:groundspeed, 2) + "," + round(dist, 1) + ","
-        + round(tset, 3) + "," + round(vang(upv, steerVec), 1) to csvPath.
-      set lastLog to time:seconds.
-    }
+    log_row("descent", h, vsDes, dist, vang(upv, ship:facing:vector)).
     wait 0.
   }
 
@@ -185,6 +191,7 @@ local function main {
   unlock steering.
   unlock throttle.
   sas on.
+  if doLog { tlog_flush(). }
   say("Landed " + round(geo_dist(ship:geoposition, spot)) + " m from the chosen spot, slope "
     + round(slope_at(ship:geoposition), 1) + " deg").
 }
