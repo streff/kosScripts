@@ -8,5 +8,7 @@
 parameter p is lex().
 
 local mode is opt(p, "mode", "start").
-say("Science: " + run_science(mode, opt(p, "filter", "")) + " experiments " + mode + "ed").
+local done is run_science(mode, opt(p, "filter", "")).
+if mode = "stop" { say("Science: " + done + " experiments stopped"). }
+else { say("Science: " + done + " experiments started"). }
 wait 2.
