@@ -3,9 +3,9 @@
 // Check before flying:
 //  - minStage = the stage your lander's engine is in (1 on the current
 //    design), so nothing at the Mun or on the way home stages it away.
-//  - The final chutes step does NOT stage first. If your capsule needs to
-//    drop the lander before re-entry, stage by hand after "Ready for
-//    re-entry", or set "stageFirst", true once you're sure what it'll drop.
+//  - Re-entry separation: tag the decoupler under the capsule/heat shield
+//    "reentry" in the VAB (Change Part Name). The chutes step decouples it
+//    10 km above the atmosphere. No tag = no separation.
 @lazyglobal off.
 
 global MISSION is list(
