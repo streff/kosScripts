@@ -10,7 +10,9 @@
 //   pe         deorbit periapsis, m (clears the highest terrain; 10 km on the Mun)
 //   maxSlope   flattest acceptable ground, degrees (5)
 //   maxH       max horizontal speed when moving to the spot, m/s (30)
-//   maxVs      max descent speed, m/s (60)
+//   maxVs      max descent speed, m/s (80)
+//   flareH     height above the ground where the fast descent ends, m (5)
+//   touchVs    speed for the final drop from flareH to the ground, m/s (2)
 //   margin     share of spare thrust used for the descent profile (0.5);
 //              lower = slower, more cautious descent
 //   minStage   never auto-stage below this (the stage your lander is in!)
@@ -32,7 +34,9 @@ local function main {
   local lowAlt is opt(p, "pe", safe_low_alt()).
   local maxSlope is opt(p, "maxSlope", 5).
   local maxH is opt(p, "maxH", 30).
-  local maxVs is opt(p, "maxVs", 60).
+  local maxVs is opt(p, "maxVs", 80).
+  local flareH is opt(p, "flareH", 5).
+  local touchVs is opt(p, "touchVs", 2).
   local margin is opt(p, "margin", 0.5).
   local minStage is opt(p, "minStage", 0).
   local doLog is opt(p, "log", false).
@@ -163,15 +167,18 @@ local function main {
     local vhDes is V(0, 0, 0).
     if dist > 1 { set vhDes to off:normalized * min(maxH, dist * 0.15). }
 
-    // Vertical: descend no faster than we could stop with part of our
-    // spare thrust; hold height (or climb) if low and not over the spot yet.
-    local vsDes is -sqrt(2 * margin * max(accMax - gl, 0.1) * max(h - 3, 0)).
-    // Feed-forward: on the sqrt profile the lander has to decelerate at a
-    // steady margin * spare acceleration. The first test only had the PID
-    // (clamped to +/-5 m/s^2) to supply that, so it couldn't slow enough.
+    // Vertical descent profile: the fastest speed we could still cut to touchVs by
+    // flareH using part of our spare thrust (a suicide burn with a margin).
+    // Below flareH it's a steady drop at touchVs.
+    local spare is max(accMax - gl, 0.1).
+    local vsDes is -sqrt(touchVs ^ 2 + 2 * margin * spare * max(h - flareH, 0)).
+    // Feed-forward: while on the curve the lander must decelerate at a
+    // steady margin * spare acceleration, so supply that directly rather
+    // than waiting for the PID to notice it's falling behind.
     set ff to 0.
-    if vsDes > -maxVs and vsDes < -1 { set ff to margin * max(accMax - gl, 0). }
-    set vsDes to max(-maxVs, min(-1, vsDes)).
+    if vsDes > -maxVs and h > flareH { set ff to margin * spare. }
+    set vsDes to max(-maxVs, vsDes).
+    // Hold height (or climb) if low and not over the spot yet.
     if dist > 25 {
       if h < 60 { set vsDes to 2. } else if h < 120 { set vsDes to max(vsDes, 0). }
     }
