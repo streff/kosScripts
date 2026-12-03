@@ -53,7 +53,8 @@ run.ks     start a mission by hand from the terminal
 ## Phases
 
 1. **Tidy and structure** - done on branch `kos-1.5-refresh`.
-2. **Libraries and simple components** - done, waiting for in-game testing:
+2. **Libraries and simple components** - done and flown (Kerbin orbit, Mun
+   transfer + capture + polar orbit, Kerbalism science):
    `exec_node` (was donode), `warp` (was warpTo), launch, circularise,
    hohmann, capture (was intercept), set_inclination, set_apsis, deploy,
    science, chutes, wait_for.
@@ -62,7 +63,7 @@ run.ks     start a mission by hand from the terminal
    mun_graze, mingraze, minSurvey, kerbinSurvey); maybe an in-game GUI or a
    small web page to build profiles.
 4. **Hard ones, together**
-   - Airless landing - written, awaiting test: `steps/land` + `lib/lib_land`
+   - Airless landing - DONE, landed on the Mun (Dec 2026): `steps/land` + `lib/lib_land`
      replace land_noat, land_noat_spot, landVert and the six PID scripts.
      One vector controller (PIDLOOP on vertical speed, proportional on
      horizontal velocity towards the spot), deorbit timed over an optional
