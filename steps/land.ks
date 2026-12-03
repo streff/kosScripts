@@ -57,6 +57,11 @@ local function main {
 
   // --- 2. Coast towards periapsis -----------------------------------------
   ensure_thrust(minStage).
+  local twr is max_accel() / local_g().
+  say("Lander TWR here: " + round(twr, 2)).
+  if twr < 2 {
+    say("Low TWR - braking starts higher, but landing may still fail below ~1.5").
+  }
   local brakeTime is ship:groundspeed / max(max_accel(), 0.1).
   warp_to_time(time:seconds + eta:periapsis - brakeTime, 60).
 
@@ -100,7 +105,15 @@ local function main {
     say("Logging to " + TLOG_NAME, false).
   }
   set tset to 1.
-  until ship:groundspeed < 15 or (alt:radar < 300 and ship:verticalspeed < -10) {
+  // Stop braking when the horizontal speed is nearly gone, or hand over to
+  // the descent controller early if the fall is getting too fast to stop:
+  // vertical stopping distance (with only spare thrust) above half the height.
+  local function falling_too_fast {
+    if ship:verticalspeed >= 0 { return false. }
+    local spare is max(max_accel() - local_g(), 0.1).
+    return ship:verticalspeed ^ 2 / (2 * spare) > alt:radar * 0.5.
+  }
+  until ship:groundspeed < 15 or falling_too_fast() {
     auto_stage(minStage).
     log_row("brake", alt:radar, 0, 0, vang(up:vector, ship:facing:vector)).
     show(1, "Phase", "braking").
@@ -109,6 +122,7 @@ local function main {
     wait 0.
   }
   set tset to 0.
+  if ship:groundspeed >= 15 { say("Fall getting fast - descent control takes over"). }
 
   // --- 4. Descent controller ------------------------------------------------
   // Pick flat ground near the aim point (re-checked closer in, when the
