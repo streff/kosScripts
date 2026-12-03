@@ -76,6 +76,7 @@ global function install_mission {
   say("Install needs " + needed + " bytes, " + free + " free", false).
   if needed > free {
     say("Not enough disk space on the kOS part - running from the Archive").
+    say("The mission will pause whenever there's no link to KSC.", false).
     say("Tip: pick a bigger disk on the kOS part in the VAB", false).
     return false.
   }
@@ -105,6 +106,13 @@ global function run_mission {
     if st:haskey("do") {
       st["do"]:call(st).
     } else {
+      if KOS_ROOT = "0:/" and not homeconnection:isconnected {
+        // Running from the Archive and RemoteTech has no link: wait rather
+        // than crash. Progress is saved, so you can also reboot later.
+        say("No link to KSC - can't load " + step_label(st) + ". Waiting...").
+        say("Extend an antenna by hand if none is active", false).
+        wait until homeconnection:isconnected.
+      }
       runpath(KOS_ROOT + step_file(st), st).
     }
     set idx to idx + 1.
