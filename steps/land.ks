@@ -111,9 +111,9 @@ local function main {
   lock steering to steerVec.
   local gearDone is false.
   local lastLog is 0.
-  local logFile is "0:/logs/land_" + round(time:seconds) + ".csv".
+  local csvPath is "0:/logs/land_" + round(time:seconds) + ".csv".
   if doLog and homeconnection:isconnected {
-    log "t,h,vs,vsDes,gs,dist,throttle,tilt" to logFile.
+    log "t,h,vs,vsDes,gs,dist,throttle,tilt" to csvPath.
   }
 
   clearscreen.
@@ -171,7 +171,7 @@ local function main {
     if doLog and time:seconds - lastLog >= 0.5 and homeconnection:isconnected {
       log round(missiontime, 1) + "," + round(h, 1) + "," + round(ship:verticalspeed, 2) + ","
         + round(vsDes, 2) + "," + round(ship:groundspeed, 2) + "," + round(dist, 1) + ","
-        + round(tset, 3) + "," + round(vang(upv, steerVec), 1) to logFile.
+        + round(tset, 3) + "," + round(vang(upv, steerVec), 1) to csvPath.
       set lastLog to time:seconds.
     }
     wait 0.
