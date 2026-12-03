@@ -36,19 +36,7 @@ if wantSep {
     wait until ship:altitude < sepAlt.
   }
   if tagged:length > 0 {
-    local n is 0.
-    for pt in tagged {
-      from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
-        local m is pt:getmodulebyindex(i).
-        for ev in m:alleventnames {
-          if ev:tolower:contains("decouple") {
-            m:doevent(ev).
-            set n to n + 1.
-          }
-        }
-      }
-    }
-    say("Separated " + n + " part(s) tagged '" + sepTag + "'").
+    say("Separated: " + decouple_tagged(sepTag) + " decoupler(s) tagged '" + sepTag + "'").
   } else if p:haskey("stageTo") {
     until stage:number <= p["stageTo"] {
       wait until stage:ready.

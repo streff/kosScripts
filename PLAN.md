@@ -76,6 +76,13 @@ run.ks     start a mission by hand from the terminal
      Test mission: `missions/mun_land_return`.
    - Still to do: `go.ks` spaceplane; port the remaining missions.
 
+5. **Comms relays** - written, awaiting test. One carrier drops 4 self-flying
+   sats from a 3/4-period resonant orbit; each sat circularises and matches
+   the ring period. Steps: `resonant_orbit`, `release`, `wait_separated`,
+   `set_period`. Missions: `comsat_carrier_kerbin` + `comsat_kerbin`
+   (1,000 km, Communotron 16 + DTS-M1 to the Mun), `comsat_carrier_mun` +
+   `comsat_mun` (500 km equatorial, Communotron 16 + HG-5 to Kerbin).
+
 ## Testing loop
 
 Nothing here has run in game yet. For each step: sandbox save, fixed test

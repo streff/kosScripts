@@ -11,14 +11,43 @@ global function deploy_panels {
 }
 
 // Activate antennas. RemoteTech antennas use ModuleRTAntenna.
-// dishTarget: optional name for RT dishes, e.g. "Mission Control" or "Kerbin".
+// dishTarget: target for RT dishes - a body name ("Mun", "Kerbin"), a vessel
+// name, "Mission Control" or "Active Vessel". Only dishes have a target
+// field; omnis are skipped. UNTESTED: if kOS rejects the name, set the target
+// by hand in the dish's right-click menu and tell me what it shows.
 global function deploy_antennas {
   parameter dishTarget is "".
   local n is fire_events("ModuleRTAntenna", "activate").
   set n to n + fire_events("ModuleDeployableAntenna", "extend").
   if dishTarget <> "" {
+    local dishes is 0.
     for m in ship:modulesnamed("ModuleRTAntenna") {
-      if m:hasfield("target") { m:setfield("target", dishTarget). }
+      for f in m:allfieldnames {
+        if f:tolower:contains("target") {
+          m:setfield(f, dishTarget).
+          set dishes to dishes + 1.
+        }
+      }
+    }
+    say("Dishes aimed at " + dishTarget + ": " + dishes, false).
+  }
+  return n.
+}
+
+// Fire the decouple event on every part with this name tag (decouplers,
+// stack separators, docking ports). Returns how many events fired.
+global function decouple_tagged {
+  parameter tagName.
+  local n is 0.
+  for pt in ship:partstagged(tagName) {
+    from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+      local m is pt:getmodulebyindex(i).
+      for ev in m:alleventnames {
+        if ev:tolower:contains("decouple") {
+          m:doevent(ev).
+          set n to n + 1.
+        }
+      }
     }
   }
   return n.

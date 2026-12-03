@@ -67,7 +67,9 @@ global function install_mission {
   }
   local needed is 0.
   for f in files {
-    local build is "0:/build/" + f + ".ksm".
+    // Each kOS part builds in its own folder: on a carrier with sats, all
+    // the kOS parts boot and install at the same moment.
+    local build is "0:/build/" + core:part:uid + "/" + f + ".ksm".
     make_parent_dir(build).
     compile "0:/" + f + ".ks" to build.
     set needed to needed + open(build):size.
@@ -82,7 +84,7 @@ global function install_mission {
   }
   for f in files {
     make_parent_dir("1:/" + f).
-    copypath("0:/build/" + f + ".ksm", "1:/" + f + ".ksm").
+    copypath("0:/build/" + core:part:uid + "/" + f + ".ksm", "1:/" + f + ".ksm").
   }
   return true.
 }
