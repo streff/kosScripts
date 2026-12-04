@@ -34,28 +34,40 @@ global function deploy_antennas {
   return n.
 }
 
-// Open cargo and service bays (Mk3 CRG-50 etc.): presses the "open" button
-// on every bay's door animation. That button only exists while a bay is
-// closed, so this never closes one. Also triggers the BAYS action group.
-// Returns the number of doors told to open.
+// Open cargo and service bays (Mk3 CRG-50 etc.). Looks at parts tagged
+// "bay" if there are any, otherwise every part with a cargo bay module, and
+// presses any button with "open" in its name (it only exists while the bay
+// is closed, so this never closes one). If nothing is found it tries the
+// BAYS action group and prints the bay's buttons so the match can be fixed.
+// Returns the number of buttons pressed.
 global function open_bays {
+  local bayParts is ship:partstagged("bay").
+  if bayParts:length = 0 {
+    for pt in ship:parts { if pt:hasmodule("ModuleCargoBay") { bayParts:add(pt). } }
+  }
   local n is 0.
-  for pt in ship:parts {
-    if pt:hasmodule("ModuleCargoBay") {
-      from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
-        local m is pt:getmodulebyindex(i).
-        if m:name = "ModuleAnimateGeneric" {
-          for ev in m:alleventnames {
-            if ev:tolower:contains("open") {
-              m:doevent(ev).
-              set n to n + 1.
-            }
-          }
+  for pt in bayParts {
+    from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+      local m is pt:getmodulebyindex(i).
+      for ev in m:alleventnames {
+        if ev:tolower:contains("open") {
+          m:doevent(ev).
+          set n to n + 1.
         }
       }
     }
   }
-  if n = 0 { bays on. }
+  if n = 0 {
+    bays on.
+    say("No bay 'open' button found (" + bayParts:length + " bay parts) - tried BAYS").
+    for pt in bayParts {
+      print "  " + pt:title + ":".
+      from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+        local m is pt:getmodulebyindex(i).
+        print "    " + m:name + " events " + m:alleventnames + " actions " + m:allactionnames.
+      }
+    }
+  }
   return n.
 }
 
@@ -130,18 +142,38 @@ global function move_hinge {
     say("move_hinge: no hinge tagged '" + tagName + "'").
     return false.
   }
-  local deadline is time:seconds + timeout.
-  local arrived is false.
-  until arrived or time:seconds > deadline {
-    set arrived to true.
+  // Done when every hinge's angle has stopped changing (or matches the
+  // target). A hinge can stop short of / past the target - e.g. it reports
+  // 90 when asked for 75 - so waiting for the exact number isn't reliable.
+  local function angles {
+    local res is list().
     for m in hinges {
       for f in m:allfieldnames {
-        if f:tolower:contains("current angle") {
-          if abs(to_number(m:getfield(f)) - angle) > 2 { set arrived to false. }
-        }
+        if f:tolower:contains("current angle") { res:add(to_number(m:getfield(f))). }
       }
     }
+    return res.
+  }
+  local deadline is time:seconds + timeout.
+  local earliest is time:seconds + 2.
+  local arrived is false.
+  local last is angles().
+  local steady is 0.
+  until arrived or time:seconds > deadline {
     wait 0.5.
+    local now is angles().
+    local moving is false.
+    local atTarget is true.
+    from { local i is 0. } until i >= now:length step { set i to i + 1. } do {
+      if abs(now[i] - last[i]) > 0.2 { set moving to true. }
+      if abs(now[i] - angle) > 2 { set atTarget to false. }
+    }
+    if moving { set steady to 0. } else { set steady to steady + 1. }
+    if time:seconds > earliest and (atTarget or steady >= 3) { set arrived to true. }
+    set last to now.
+  }
+  if arrived and last:length > 0 {
+    say("Hinge " + tagName + " settled at " + round(last[0], 1) + " deg", false).
   }
   if not arrived {
     say("Hinge " + tagName + " didn't report reaching " + angle + " - carrying on", false).
