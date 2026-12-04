@@ -6,9 +6,12 @@
 //          bayWait = seconds to let the doors finish opening (8)
 //          hinge = name tag of a hinge to swing out first, e.g. "hinge1"
 //          hingeAngle = angle to swing it to, degrees (75)
-//          hold = then wait this long without warping (300), so the
-//                 payload finishes its burns while it's still loaded
-//                 (KSP stops running a craft once it's ~2.5 km away)
+//          hold = longest wait for the payload to finish (900 s).
+// KSP only lets the active craft use manoeuvre nodes, so a released sat
+// makes itself the active craft (take_control), does its burns, then hands
+// control back (hand_back). This step waits for that hand-back. If the
+// carrier was unloaded meanwhile, its kOS reboots on hand-back and the
+// mission carries on from here.
 @lazyglobal off.
 parameter p.
 
@@ -26,10 +29,12 @@ if ship:partstagged(tagName):length = 0 {
   sas off.
   lock steering to ship:prograde.
   wait 5.
-  if opt(p, "bays", false) and not bays {
-    say("Opening bays").
-    open_bays().
-    wait opt(p, "bayWait", 8).
+  if opt(p, "bays", false) {
+    local doors is open_bays().
+    if doors > 0 {
+      say("Opening bay doors: " + doors).
+      wait opt(p, "bayWait", 8).
+    }
   }
   if p:haskey("hinge") {
     say("Swinging " + p["hinge"] + " out").
@@ -39,7 +44,16 @@ if ship:partstagged(tagName):length = 0 {
   say("Releasing " + tagName + ": " + decouple_tagged(tagName) + " decoupler(s)").
   wait 2.
   unlock steering.
-  local holdS is opt(p, "hold", 300).
-  say("Holding " + holdS + " s while it circularises").
-  wait holdS.
+  local holdS is opt(p, "hold", 900).
+  local t0 is time:seconds.
+  say("Waiting for the sat to take control").
+  wait until not (kuniverse:activevessel = ship) or time:seconds > t0 + 30.
+  if kuniverse:activevessel = ship {
+    say("Sat didn't take control - is its kOS running?").
+  } else {
+    say("Sat is flying - waiting for it to hand back (up to " + holdS + " s)").
+    wait until kuniverse:activevessel = ship or time:seconds > t0 + holdS.
+    if kuniverse:activevessel = ship { say("Control is back - carrying on"). }
+    else { say("No hand-back yet - switch back to the carrier when the sat's done"). }
+  }
 }

@@ -12,6 +12,9 @@ local function attached {
   return ship:modulesnamed("kOSProcessor"):length > 1.
 }
 if attached() {
+  // Remember the carrier's name so the sat can hand control back to it
+  // later (saved to disk in case of a reboot).
+  writejson(lex("carrier", ship:name), "1:/carrier.json").
   say("Riding on the carrier - waiting for release", false).
   wait until not attached().
   wait 2.

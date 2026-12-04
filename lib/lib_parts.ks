@@ -34,23 +34,28 @@ global function deploy_antennas {
   return n.
 }
 
-// Open cargo and service bays (Mk3 CRG-50 etc.): the BAYS action group,
-// plus the "open" button on any bay whose animation didn't respond.
+// Open cargo and service bays (Mk3 CRG-50 etc.): presses the "open" button
+// on every bay's door animation. That button only exists while a bay is
+// closed, so this never closes one. Also triggers the BAYS action group.
+// Returns the number of doors told to open.
 global function open_bays {
-  bays on.
-  wait 1.
   local n is 0.
   for pt in ship:parts {
-    if pt:hasmodule("ModuleCargoBay") and pt:hasmodule("ModuleAnimateGeneric") {
-      local m is pt:getmodule("ModuleAnimateGeneric").
-      for ev in m:alleventnames {
-        if ev:tolower:contains("open") {
-          m:doevent(ev).
-          set n to n + 1.
+    if pt:hasmodule("ModuleCargoBay") {
+      from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+        local m is pt:getmodulebyindex(i).
+        if m:name = "ModuleAnimateGeneric" {
+          for ev in m:alleventnames {
+            if ev:tolower:contains("open") {
+              m:doevent(ev).
+              set n to n + 1.
+            }
+          }
         }
       }
     }
   }
+  if n = 0 { bays on. }
   return n.
 }
 
@@ -132,14 +137,19 @@ global function move_hinge {
     for m in hinges {
       for f in m:allfieldnames {
         if f:tolower:contains("current angle") {
-          local a is m:getfield(f).
-          if not a:istype("Scalar") or abs(a - angle) > 2 { set arrived to false. }
+          if abs(to_number(m:getfield(f)) - angle) > 2 { set arrived to false. }
         }
       }
     }
     wait 0.5.
   }
-  if not arrived { say("Hinge " + tagName + " didn't report reaching " + angle + " - carrying on", false). }
+  if not arrived {
+    say("Hinge " + tagName + " didn't report reaching " + angle + " - carrying on", false).
+    // Show what the hinge does report, so the check can be fixed.
+    for m in hinges {
+      for f in m:allfieldnames { print "  " + f + " = " + m:getfield(f). }
+    }
+  }
   return arrived.
 }
 

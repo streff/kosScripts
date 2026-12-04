@@ -14,6 +14,18 @@ global function wrap360 {
   return mod(mod(a, 360) + 360, 360).
 }
 
+// Turn a part-module field value into a number. Fields are the right-click
+// menu values, which can come back as text such as "74.9°".
+// Returns def if there's no number in it.
+global function to_number {
+  parameter x, def is -9999.
+  if x:istype("Scalar") { return x. }
+  local txt is "" + x.
+  local digits is "".
+  for ch in txt { if "0123456789.-":contains(ch) { set digits to digits + ch. } }
+  return digits:tonumber(def).
+}
+
 // Mission-time stamped message to the terminal and the HUD.
 global function say {
   parameter msg, hud is true.
