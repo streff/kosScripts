@@ -75,8 +75,17 @@ global function tlog_start {
   // so if that name is taken add a number rather than appending to it.
   local base is name + "_" + round(time:seconds).
   set TLOG_NAME to base + ".csv".
+  // Only look at the Archive (0:) with a link to KSC: without one, even
+  // checking whether a file exists there is an error under RemoteTech.
+  local function taken {
+    if exists("1:/logs/" + TLOG_NAME) { return true. }
+    if homeconnection:isconnected {
+      if exists("0:/logs/" + TLOG_NAME) { return true. }
+    }
+    return false.
+  }
   local n is 2.
-  until not (exists("0:/logs/" + TLOG_NAME) or exists("1:/logs/" + TLOG_NAME)) or not homeconnection:isconnected {
+  until not taken() {
     set TLOG_NAME to base + "_" + n + ".csv".
     set n to n + 1.
   }
