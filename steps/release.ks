@@ -35,6 +35,13 @@ if ship:partstagged(tagName):length = 0 {
       say("Opening bay doors: " + doors).
       wait opt(p, "bayWait", 8).
     }
+    // Never swing out or release into closed doors.
+    if not bays_open() {
+      say("Bay doesn't look open - open it by hand to continue").
+      wait until bays_open().
+      wait opt(p, "bayWait", 8).
+      say("Bay open - continuing").
+    }
   }
   if p:haskey("hinge") {
     say("Swinging " + p["hinge"] + " out").

@@ -71,6 +71,26 @@ global function open_bays {
   return n.
 }
 
+// True if every bay part shows a "close" button, i.e. its doors are open.
+global function bays_open {
+  local bayParts is ship:partstagged("bay").
+  if bayParts:length = 0 {
+    for pt in ship:parts { if pt:hasmodule("ModuleCargoBay") { bayParts:add(pt). } }
+  }
+  if bayParts:length = 0 { return true. }
+  local allOpen is true.
+  for pt in bayParts {
+    local thisOpen is false.
+    from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+      for ev in pt:getmodulebyindex(i):alleventnames {
+        if ev:tolower:contains("close") { set thisOpen to true. }
+      }
+    }
+    if not thisOpen { set allOpen to false. }
+  }
+  return allOpen.
+}
+
 // Fire the decouple event on every part with this name tag (decouplers,
 // stack separators, docking ports). Returns how many events fired.
 global function decouple_tagged {
