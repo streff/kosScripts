@@ -8,8 +8,9 @@
 // Each step file receives the whole lexicon as its single parameter.
 //
 // Progress is saved to 1:/mission_state.json after every step, so after a
-// reboot (scene change, power loss) the mission resumes at the step that was
-// running.
+// reboot (scene change, power loss, switching to the craft) the mission
+// resumes at the step that was running. When it finishes, the file is kept
+// with a "done" flag, so the craft then boots and does nothing.
 @lazyglobal off.
 
 global MISSION_STATE is "1:/mission_state.json".
@@ -97,9 +98,19 @@ global function run_mission {
     set idx to fromStep.
   } else if exists(MISSION_STATE) {
     local saved is readjson(MISSION_STATE).
-    if saved["name"] = name { set idx to saved["step"]. }
+    if saved["name"] = name {
+      set idx to saved["step"].
+      // A finished mission stays finished: switching to the craft reboots
+      // its kOS part, and it mustn't fly the mission again.
+      if saved:haskey("done") and saved["done"] {
+        say("Mission " + name + " already complete - nothing to do", false).
+        local q is char(34).
+        say("To fly it again: runpath(" + q + "0:/run" + q + ", " + q + name + q + ", 1).", false).
+        return.
+      }
+    }
   }
-  if idx > 0 { say("Resuming " + name + " at step " + (idx + 1)). }
+  if idx > 0 and idx < profile:length { say("Resuming " + name + " at step " + (idx + 1)). }
 
   until idx >= profile:length {
     local st is profile[idx].
@@ -119,6 +130,10 @@ global function run_mission {
     }
     set idx to idx + 1.
   }
-  deletepath(MISSION_STATE).
-  say("Mission " + name + " complete").
+  // Keep a "complete" marker rather than deleting the progress file.
+  writejson(lex("name", name, "step", profile:length, "done", true), MISSION_STATE).
+  unlock steering.
+  unlock throttle.
+  set ship:control:pilotmainthrottle to 0.
+  say("Mission " + name + " complete - this craft is yours now").
 }
