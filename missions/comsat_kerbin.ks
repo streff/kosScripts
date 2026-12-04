@@ -5,6 +5,7 @@
 
 global MISSION is list(
   lex("step", "wait_separated"),
+  lex("step", "ignite"),
   lex("step", "deploy", "dishTarget", "Mun"),
   lex("step", "circularise", "at", "ap"),
   lex("step", "set_period", "alt", 1000000)

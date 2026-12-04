@@ -6,7 +6,10 @@
 //   turnEnd    altitude where pitch reaches 0, m           (70% of atmosphere)
 //   shape      gravity-turn curve; lower = turns earlier   (0.5)
 //   maxTwr     cap thrust-to-weight in the lower atmosphere (2.0)
-//   fairings   jettison stock fairings at this altitude, m (85% of atmosphere)
+//   fairings   jettison fairings at this altitude, m (85% of atmosphere)
+//   fairingStage  true = jettison them by staging once at that altitude
+//              (for craft with all fairings/shrouds in one stage) instead
+//              of pressing each fairing's deploy button (false)
 //   minStage   never auto-stage below this stage number   (0)
 // FAR makes aerodynamics harsher than stock, so if a rocket flips, try a
 // larger shape (e.g. 0.6) or a lower maxTwr first.
@@ -39,6 +42,16 @@ local function main {
   if ship:periapsis > max(atm, safe_low_alt() * 0.5) and ship:status = "ORBITING" {
     say("Already in orbit - skipping launch").
     return.
+  }
+
+  local function jettison {
+    if opt(p, "fairingStage", false) {
+      wait until stage:ready.
+      stage.
+      say("Fairings: staged (now stage " + stage:number + ")").
+    } else {
+      say("Fairings: " + deploy_fairings() + " deployed").
+    }
   }
 
   local function pitch_now {
@@ -97,7 +110,7 @@ local function main {
   lock steering to ship:srfprograde.
   until ship:altitude > atm {
     if not fairingsDone and ship:altitude > fairingAlt {
-      deploy_fairings().
+      jettison().
       set fairingsDone to true.
     }
     if ship:apoapsis < tgtAlt * 0.995 { set tset to 0.2. } else { set tset to 0. }
@@ -107,7 +120,7 @@ local function main {
     wait 0.
   }
   set tset to 0.
-  if not fairingsDone { deploy_fairings(). }
+  if not fairingsDone and not airless { jettison(). }
   unlock steering.
   unlock throttle.
 

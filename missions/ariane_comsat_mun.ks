@@ -3,12 +3,12 @@
 // Give every kOS part the streff_boot.ks boot file.
 //
 // Staging (as built): 5 = solids + core, 4 = drop solids, 3 = upper stage
-// engine; 2, 1 = no thrust; 0 = the sat decouplers. minStage 3 on every
-// step means auto-staging stops once the upper stage is lit, so stages 2-0
-// are never fired by the script.
-// Fairing: jettisoned by its own deploy button at 85% of the atmosphere
-// height (works for stock and Simple Adjustable Fairings). If yours only
-// goes by staging, stage it by hand above ~60 km.
+// engine, 2 = all fairings (main fairing + both SM-25 shrouds), 1 = the
+// sats' engines, 0 = the sat decouplers.
+// minStage 3 on every step: auto-staging stops once the upper stage is lit.
+// The launch step fires stage 2 once, deliberately, at ~60 km to drop the
+// fairings ("fairingStage"). Stages 1 and 0 are never fired: each sat
+// switches its own engine on after release ("ignite" in its mission).
 //
 // Deploy: the carrier's solar panels are left alone and only antennas
 // tagged "carrier_comms" are activated, so nothing inside the bays deploys.
@@ -19,7 +19,7 @@
 @lazyglobal off.
 
 global MISSION is list(
-  lex("step", "launch", "alt", 100000, "minStage", 3),
+  lex("step", "launch", "alt", 100000, "minStage", 3, "fairingStage", true),
   lex("step", "deploy", "panels", false, "tag", "carrier_comms"),
   lex("step", "set_inclination", "inc", 0, "minStage", 3),
   lex("step", "hohmann", "target", Mun, "pe", 500000, "minStage", 3),
