@@ -137,11 +137,13 @@ global function refine_encounter {
 // Generic node tuner: nudges the node's prograde and radial dv, keeping each
 // nudge that lowers scoreFn (a delegate returning "how wrong", lower is
 // better), with shrinking step sizes. Stops once the score is below goal.
+// comps: which node components to nudge: "pro", "rad", "nrm".
 global function refine_node {
-  parameter nd, scoreFn, goal, steps is list(1, 0.2, 0.05), maxIter is 60.
+  parameter nd, scoreFn, goal, steps is list(1, 0.2, 0.05), maxIter is 60, comps is list("pro", "rad").
   local function nudge {
     parameter comp, d.
     if comp = "pro" { set nd:prograde to nd:prograde + d. }
+    else if comp = "nrm" { set nd:normal to nd:normal + d. }
     else { set nd:radialout to nd:radialout + d. }
     wait 0.
   }
@@ -152,7 +154,7 @@ global function refine_node {
     until not improved or iter > maxIter or best < goal {
       set improved to false.
       set iter to iter + 1.
-      for comp in list("pro", "rad") {
+      for comp in comps {
         for dir in list(1, -1) {
           if not improved {
             nudge(comp, dir * stepSize).

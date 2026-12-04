@@ -17,7 +17,7 @@ global MISSION_STATE is "1:/mission_state.json".
 
 // Load every library. KOS_ROOT is "1:/" (files copied to the ship) or "0:/".
 global function load_libs {
-  for lib in list("lib_util", "lib_engine", "lib_warp", "lib_node", "lib_orbit", "lib_parts", "lib_land") {
+  for lib in list("lib_util", "lib_engine", "lib_warp", "lib_node", "lib_orbit", "lib_parts", "lib_land", "lib_planet") {
     runoncepath(KOS_ROOT + "lib/" + lib).
   }
 }
@@ -58,7 +58,7 @@ global function step_label {
 global function install_mission {
   parameter name, profile.
   local files is list("lib/lib_mission", "lib/lib_util", "lib/lib_engine",
-    "lib/lib_warp", "lib/lib_node", "lib/lib_orbit", "lib/lib_parts", "lib/lib_land",
+    "lib/lib_warp", "lib/lib_node", "lib/lib_orbit", "lib/lib_parts", "lib/lib_land", "lib/lib_planet",
     "missions/" + name).
   for st in profile {
     if st:haskey("step") {

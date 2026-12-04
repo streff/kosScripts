@@ -85,7 +85,15 @@ run.ks     start a mission by hand from the terminal
    - Missions: `minmus_survey`, `minmus_land_return`, `mun_graze`,
      `minmus_graze`.
 
-7. **Interplanetary** (Duna, Jool) - planning.
+7. **Interplanetary** - first version written, awaiting test.
+   - `lib_planet`: transfer windows from planet positions, ejection burn
+     search round the parking orbit, closest-approach scoring (kOS predicts
+     paths as if planned nodes are flown), patch-chain encounter checks.
+   - Steps: `transfer_planet` (wait for window, eject, leave SOI),
+     `course_correct` (early burn, and a final trim N days out); capture by
+     engine burn with the existing `capture` step.
+   - Mission: `duna_orbiter`. Next: Duna lander (atmospheric landing),
+     Jool orbiter, aerocapture option, Duna relay ring.
 
 5. **Comms relays** - DONE, Kerbin and Mun rings flown (Ariane carrier). One carrier drops 4 self-flying
    sats from a 3/4-period resonant orbit; each sat circularises and matches
