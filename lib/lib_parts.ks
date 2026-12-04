@@ -34,6 +34,26 @@ global function deploy_antennas {
   return n.
 }
 
+// Open cargo and service bays (Mk3 CRG-50 etc.): the BAYS action group,
+// plus the "open" button on any bay whose animation didn't respond.
+global function open_bays {
+  bays on.
+  wait 1.
+  local n is 0.
+  for pt in ship:parts {
+    if pt:hasmodule("ModuleCargoBay") and pt:hasmodule("ModuleAnimateGeneric") {
+      local m is pt:getmodule("ModuleAnimateGeneric").
+      for ev in m:alleventnames {
+        if ev:tolower:contains("open") {
+          m:doevent(ev).
+          set n to n + 1.
+        }
+      }
+    }
+  }
+  return n.
+}
+
 // Fire the decouple event on every part with this name tag (decouplers,
 // stack separators, docking ports). Returns how many events fired.
 global function decouple_tagged {

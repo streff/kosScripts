@@ -3,6 +3,7 @@
 //          before = release this many s before apoapsis (90): gives the
 //                   payload time to turn and burn at apoapsis
 //          bays = open all service/cargo bays first (false)
+//          bayWait = seconds to let the doors finish opening (8)
 //          hinge = name tag of a hinge to swing out first, e.g. "hinge1"
 //          hingeAngle = angle to swing it to, degrees (75)
 //          hold = then wait this long without warping (300), so the
@@ -27,8 +28,8 @@ if ship:partstagged(tagName):length = 0 {
   wait 5.
   if opt(p, "bays", false) and not bays {
     say("Opening bays").
-    bays on.
-    wait 5.
+    open_bays().
+    wait opt(p, "bayWait", 8).
   }
   if p:haskey("hinge") {
     say("Swinging " + p["hinge"] + " out").

@@ -7,9 +7,11 @@
 //   shape      gravity-turn curve; lower = turns earlier   (0.5)
 //   maxTwr     cap thrust-to-weight in the lower atmosphere (2.0)
 //   fairings   jettison fairings at this altitude, m (85% of atmosphere)
-//   fairingStage  true = jettison them by staging once at that altitude
-//              (for craft with all fairings/shrouds in one stage) instead
-//              of pressing each fairing's deploy button (false)
+//   fairingStage  stage number holding the fairings, for craft that drop
+//              them by staging (e.g. 1). Fired once, at the fairing altitude,
+//              and only once the stage above it is the one running - so it
+//              can never fire the upper-stage separation by mistake.
+//              Leave out to press each fairing's deploy button instead.
 //   minStage   never auto-stage below this stage number   (0)
 // FAR makes aerodynamics harsher than stock, so if a rocket flips, try a
 // larger shape (e.g. 0.6) or a lower maxTwr first.
@@ -44,14 +46,21 @@ local function main {
     return.
   }
 
-  local function jettison {
-    if opt(p, "fairingStage", false) {
-      wait until stage:ready.
-      stage.
-      say("Fairings: staged (now stage " + stage:number + ")").
+  // Fairing jettison. Returns true once done (or nothing to do yet = false).
+  local fairingsDone is false.
+  local function try_jettison {
+    if fairingsDone or airless or ship:altitude < fairingAlt { return fairingsDone. }
+    if p:haskey("fairingStage") {
+      if stage:number = p["fairingStage"] + 1 and stage:ready {
+        stage.
+        say("Fairings: staged (now stage " + stage:number + ")").
+        set fairingsDone to true.
+      }
     } else {
       say("Fairings: " + deploy_fairings() + " deployed").
+      set fairingsDone to true.
     }
+    return fairingsDone.
   }
 
   local function pitch_now {
@@ -86,6 +95,7 @@ local function main {
   // Climb until the apoapsis reaches the target.
   until ship:apoapsis >= tgtAlt {
     auto_stage(minStage).
+    try_jettison().
     if not gearUp and alt:radar > 100 {
       gear off.
       set gearUp to true.
@@ -106,13 +116,9 @@ local function main {
   set tset to 0.
 
   // Coast out of the atmosphere, topping up the apoapsis lost to drag.
-  local fairingsDone is false.
   lock steering to ship:srfprograde.
   until ship:altitude > atm {
-    if not fairingsDone and ship:altitude > fairingAlt {
-      jettison().
-      set fairingsDone to true.
-    }
+    try_jettison().
     if ship:apoapsis < tgtAlt * 0.995 { set tset to 0.2. } else { set tset to 0. }
     show(1, "Stage", "coasting").
     show(2, "Altitude", round(ship:altitude)).
@@ -120,13 +126,18 @@ local function main {
     wait 0.
   }
   set tset to 0.
-  if not fairingsDone and not airless { jettison(). }
+  if not try_jettison() and p:haskey("fairingStage") and not airless {
+    say("Fairings not dropped yet - they'll go when stage " + (p["fairingStage"] + 1) + " is running").
+  }
   unlock steering.
   unlock throttle.
 
   say("Circularising").
   node_circularise("ap").
   exec_node(true, 0.1, minStage).
+  // If the core was still burning above the fairing altitude, the upper
+  // stage has taken over by now - drop the fairings.
+  try_jettison().
   say("Orbit: " + round(ship:apoapsis) + " x " + round(ship:periapsis)).
 }
 main().
