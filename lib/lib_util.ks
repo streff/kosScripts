@@ -71,7 +71,15 @@ global TLOG_NAME is "".
 
 global function tlog_start {
   parameter name, header.
-  set TLOG_NAME to name + "_" + round(time:seconds) + ".csv".
+  // Name it after the game clock. Reverting a flight puts the clock back,
+  // so if that name is taken add a number rather than appending to it.
+  local base is name + "_" + round(time:seconds).
+  set TLOG_NAME to base + ".csv".
+  local n is 2.
+  until not (exists("0:/logs/" + TLOG_NAME) or exists("1:/logs/" + TLOG_NAME)) or not homeconnection:isconnected {
+    set TLOG_NAME to base + "_" + n + ".csv".
+    set n to n + 1.
+  }
   if not exists("1:/logs") { createdir("1:/logs"). }
   tlog(header).
 }
