@@ -53,9 +53,74 @@ global function decouple_tagged {
   return n.
 }
 
-// Jettison stock procedural fairings.
+// Jettison fairings: stock procedural ones and Simple Adjustable Fairings
+// (used by your KW Rocketry fairings).
 global function deploy_fairings {
-  return fire_events("ModuleProceduralFairing", "deploy").
+  return fire_events("ModuleProceduralFairing", "deploy")
+    + fire_events("ModuleSimpleAdjustableFairing", "deploy").
+}
+
+// Activate antennas only on parts with this name tag (e.g. the carrier's
+// own antenna, leaving the sats' antennas stowed in their bays).
+global function deploy_antennas_tagged {
+  parameter tagName.
+  local n is 0.
+  for pt in ship:partstagged(tagName) {
+    from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
+      local m is pt:getmodulebyindex(i).
+      if m:name = "ModuleRTAntenna" or m:name = "ModuleDeployableAntenna" {
+        for ev in m:alleventnames {
+          if ev:tolower:contains("activate") or ev:tolower:contains("extend") {
+            m:doevent(ev).
+            set n to n + 1.
+          }
+        }
+      }
+    }
+  }
+  return n.
+}
+
+// Swing Breaking Ground hinges with this name tag to an angle (degrees) and
+// wait until they get there (or timeout s). Unlocks the hinge and engages
+// its motor first. Field names are matched loosely because they're the
+// right-click menu labels. UNTESTED: if it doesn't move, send me what the
+// hinge's right-click menu shows.
+global function move_hinge {
+  parameter tagName, angle, timeout is 30.
+  local hinges is list().
+  for pt in ship:partstagged(tagName) {
+    if pt:hasmodule("ModuleRoboticServoHinge") {
+      local m is pt:getmodule("ModuleRoboticServoHinge").
+      for f in m:allfieldnames {
+        local lf is f:tolower.
+        if lf = "locked" { m:setfield(f, false). }
+        if lf = "motor" { m:setfield(f, true). }
+        if lf:contains("target angle") { m:setfield(f, angle). }
+      }
+      hinges:add(m).
+    }
+  }
+  if hinges:length = 0 {
+    say("move_hinge: no hinge tagged '" + tagName + "'").
+    return false.
+  }
+  local deadline is time:seconds + timeout.
+  local arrived is false.
+  until arrived or time:seconds > deadline {
+    set arrived to true.
+    for m in hinges {
+      for f in m:allfieldnames {
+        if f:tolower:contains("current angle") {
+          local a is m:getfield(f).
+          if not a:istype("Scalar") or abs(a - angle) > 2 { set arrived to false. }
+        }
+      }
+    }
+    wait 0.5.
+  }
+  if not arrived { say("Hinge " + tagName + " didn't report reaching " + angle + " - carrying on", false). }
+  return arrived.
 }
 
 // Start (or stop) science experiments.
