@@ -116,8 +116,8 @@ global function node_ejection {
   from { local i is 0. } until i >= 36 step { set i to i + 1. } do {
     local t is ut - per / 2 + i * per / 36.
     if t > time:seconds + 300 {
-      local v is throw_of(t).
-      if v > bestV { set bestV to v. set bestT to t. }
+      local thrown is throw_of(t).
+      if thrown > bestV { set bestV to thrown. set bestT to t. }
     }
   }
   if bestT < 0 { return false. }
