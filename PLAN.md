@@ -69,14 +69,14 @@ run.ks     start a mission by hand from the terminal
      horizontal velocity towards the spot), deorbit timed over an optional
      target, flat-spot search in metres, optional CSV log to `0:/logs`.
      Test mission: `missions/mun_land`.
-   - Take-off and return - written, awaiting test: `launch` now handles
+   - Take-off and return - DONE, flown Mun and back: `launch` now handles
      airless bodies (radar heights, terrain-safe pitch); `steps/return_home`
      replaces grazeHome/gohome (escape burn timed and tuned for a 30 km
      Kerbin periapsis, mid-course correction, warp to the atmosphere).
      Test mission: `missions/mun_land_return`.
    - Still to do: `go.ks` spaceplane; port the remaining missions.
 
-5. **Comms relays** - written, awaiting test. One carrier drops 4 self-flying
+5. **Comms relays** - DONE, Kerbin and Mun rings flown (Ariane carrier). One carrier drops 4 self-flying
    sats from a 3/4-period resonant orbit; each sat circularises and matches
    the ring period. Steps: `resonant_orbit`, `release`, `wait_separated`,
    `set_period`. Missions: `comsat_carrier_kerbin` + `comsat_kerbin`
