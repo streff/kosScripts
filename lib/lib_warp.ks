@@ -55,3 +55,41 @@ global function warp_to_soi {
   wait until ship:body <> startBody.
   return true.
 }
+
+// Seconds from now until the craft is in sunlight, searching ahead up to
+// maxS seconds. Landed: until the sun is minElev degrees above the horizon
+// (allowing for the body turning). In orbit: until it leaves the body's
+// shadow. Returns 0 if it's already in sunlight, -1 if not found.
+global function time_to_sunlight {
+  parameter minElev is 5, maxS is 0.
+  local landed is ship:status = "LANDED" or ship:status = "SPLASHED" or ship:status = "PRELAUNCH".
+  local now is time:seconds.
+  local function lit_at {
+    parameter t.
+    local sunDir is (positionat(Sun, t) - positionat(body, t)):normalized.
+    if landed {
+      local turned is 360 * (t - now) / body:rotationperiod.
+      local site is latlng(ship:geoposition:lat, ship:geoposition:lng + turned).
+      local upAt is (site:position - body:position):normalized.
+      return 90 - vang(upAt, sunDir) >= minElev.
+    }
+    local rel is positionat(ship, t) - positionat(body, t).
+    return vdot(rel, sunDir) > 0 or vxcl(sunDir, rel):mag > body:radius.
+  }
+  if lit_at(now) { return 0. }
+  if maxS <= 0 {
+    if landed { set maxS to body:rotationperiod * 1.5. } else { set maxS to ship:orbit:period. }
+  }
+  local stepT is maxS / 300.
+  local t is now.
+  until lit_at(t) or t > now + maxS { set t to t + stepT. }
+  if t > now + maxS { return -1. }
+  // Refine to within a few seconds.
+  local tLo is t - stepT.
+  local tHi is t.
+  from { local i is 0. } until i >= 20 step { set i to i + 1. } do {
+    local mid is (tLo + tHi) / 2.
+    if lit_at(mid) { set tHi to mid. } else { set tLo to mid. }
+  }
+  return tHi - now.
+}

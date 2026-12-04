@@ -258,3 +258,67 @@ global function node_return {
   refine_periapsis(nd, parentBody, tgtPe, list(5, 1, 0.2, 0.05)).
   return nd.
 }
+
+// --- Burn vectors and plane changes ------------------------------------------
+
+// Make a node at ut that changes velocity by the vector dvVec (ship-raw).
+// Works out the node's prograde/normal/radial directions by test nodes
+// rather than assuming kOS's axis handedness. Returns the node.
+global function node_from_vector {
+  parameter ut, dvVec.
+  local function axis {
+    parameter r0, n0, p0.
+    local t is add_node(ut, r0, n0, p0).
+    local d is t:deltav:normalized.
+    remove t.
+    return d.
+  }
+  local pro is axis(0, 0, 1).
+  local nrm is axis(0, 1, 0).
+  local rad is axis(1, 0, 0).
+  return add_node(ut, vdot(dvVec, rad), vdot(dvVec, nrm), vdot(dvVec, pro)).
+}
+
+// Node that rotates the orbit into the plane of tgt (a body or vessel
+// orbiting the same parent), at the next point where the ship crosses that
+// plane. Keeps the ship's direction round the parent. Returns false if the
+// planes already match within minAngle degrees.
+global function node_match_plane {
+  parameter tgt, minAngle is 0.05.
+  local function normal_of {
+    parameter pos, vel.
+    return vcrs(pos, vel):normalized.
+  }
+  local nShip is normal_of(ship:position - body:position, ship:velocity:orbit).
+  local nTgt is normal_of(tgt:position - body:position, tgt:velocity:orbit).
+  if vdot(nShip, nTgt) < 0 { set nTgt to -nTgt. }
+  local relInc is vang(nShip, nTgt).
+  say("Plane difference to " + tgt:name + ": " + round(relInc, 2) + " deg", false).
+  if relInc < minAngle { return false. }
+
+  // Height above the target plane at time t; the node is where it changes sign.
+  local function side {
+    parameter t.
+    return vdot(positionat(ship, t) - body:position, nTgt).
+  }
+  local t0 is time:seconds + 120.
+  local stepT is ship:orbit:period / 90.
+  local tA is t0.
+  local sA is side(tA).
+  local found is false.
+  local tB is tA.
+  until found or tA > t0 + ship:orbit:period {
+    set tB to tA + stepT.
+    local sB is side(tB).
+    if sA * sB <= 0 { set found to true. } else { set tA to tB. set sA to sB. }
+  }
+  if not found { return false. }
+  from { local i is 0. } until i >= 30 step { set i to i + 1. } do {
+    local mid is (tA + tB) / 2.
+    if side(mid) * sA <= 0 { set tB to mid. } else { set tA to mid. set sA to side(mid). }
+  }
+  local ut is (tA + tB) / 2.
+  local vNow is velocityat(ship, ut):orbit.
+  local vWant is vxcl(nTgt, vNow):normalized * vNow:mag.
+  return node_from_vector(ut, vWant - vNow).
+}

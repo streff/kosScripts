@@ -74,7 +74,18 @@ run.ks     start a mission by hand from the terminal
      replaces grazeHome/gohome (escape burn timed and tuned for a 30 km
      Kerbin periapsis, mid-course correction, warp to the atmosphere).
      Test mission: `missions/mun_land_return`.
-   - Still to do: `go.ks` spaceplane; port the remaining missions.
+   - Still to do: `go.ks` spaceplane; `grasshopper` hop tests.
+
+6. **Rest of the Kerbin system** - written, awaiting test.
+   - `match_plane` step (tilt + orientation, replaces set_inc_lan for
+     transfers), built on `node_from_vector` (burn vectors to nodes without
+     guessing kOS's axis handedness).
+   - `hohmann` "freeReturn" option: free-return flybys (old graze missions).
+   - `warp_dawn` step (replaces warpDawn): warp to sunrise, landed or in orbit.
+   - Missions: `minmus_survey`, `minmus_land_return`, `mun_graze`,
+     `minmus_graze`.
+
+7. **Interplanetary** (Duna, Jool) - planning.
 
 5. **Comms relays** - DONE, Kerbin and Mun rings flown (Ariane carrier). One carrier drops 4 self-flying
    sats from a 3/4-period resonant orbit; each sat circularises and matches
