@@ -33,7 +33,10 @@ if ship:partstagged(tagName):length = 0 {
     local doors is open_bays().
     if doors > 0 {
       say("Opening bay doors: " + doors).
-      wait opt(p, "bayWait", 8).
+      // The bay only shows as open once the doors have finished moving.
+      local t0 is time:seconds.
+      wait until bays_open() or time:seconds > t0 + 30.
+      wait 2.
     }
     // Never swing out or release into closed doors.
     if not bays_open() {

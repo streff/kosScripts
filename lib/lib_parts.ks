@@ -41,6 +41,7 @@ global function deploy_antennas {
 // BAYS action group and prints the bay's buttons so the match can be fixed.
 // Returns the number of buttons pressed.
 global function open_bays {
+  if bays_open() { return 0. }
   local bayParts is ship:partstagged("bay").
   if bayParts:length = 0 {
     for pt in ship:parts { if pt:hasmodule("ModuleCargoBay") { bayParts:add(pt). } }
@@ -80,12 +81,16 @@ global function bays_open {
   if bayParts:length = 0 { return true. }
   local allOpen is true.
   for pt in bayParts {
-    local thisOpen is false.
+    // Open = it offers "close", or at least no longer offers "open".
+    local hasOpen is false.
+    local hasClose is false.
     from { local i is 0. } until i >= pt:modules:length step { set i to i + 1. } do {
       for ev in pt:getmodulebyindex(i):alleventnames {
-        if ev:tolower:contains("close") { set thisOpen to true. }
+        if ev:tolower:contains("close") { set hasClose to true. }
+        if ev:tolower:contains("open") { set hasOpen to true. }
       }
     }
+    local thisOpen is hasClose or not hasOpen.
     if not thisOpen { set allOpen to false. }
   }
   return allOpen.
@@ -192,9 +197,9 @@ global function move_hinge {
     if time:seconds > earliest and (atTarget or steady >= 3) { set arrived to true. }
     set last to now.
   }
-  if arrived and last:length > 0 {
-    say("Hinge " + tagName + " settled at " + round(last[0], 1) + " deg", false).
-  }
+  // (The hinge's reported angle doesn't always match where it visibly
+  // stops - it read 90 at a 70 deg limit - so it isn't printed.)
+  if arrived { say("Hinge " + tagName + " has stopped moving", false). }
   if not arrived {
     say("Hinge " + tagName + " didn't report reaching " + angle + " - carrying on", false).
     // Show what the hinge does report, so the check can be fixed.
