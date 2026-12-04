@@ -104,8 +104,8 @@ global function run_mission {
       // its kOS part, and it mustn't fly the mission again.
       if saved:haskey("done") and saved["done"] {
         say("Mission " + name + " already complete - nothing to do", false).
-        local q is char(34).
-        say("To fly it again: runpath(" + q + "0:/run" + q + ", " + q + name + q + ", 1).", false).
+        local quoteMark is char(34).
+        say("To fly it again: runpath(" + quoteMark + "0:/run" + quoteMark + ", " + quoteMark + name + quoteMark + ", 1).", false).
         return.
       }
     }

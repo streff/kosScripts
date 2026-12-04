@@ -10,8 +10,8 @@ global function engine_starved {
   parameter e.
   if e:flameout { return true. }
   local dry is false.
-  for r in e:consumedresources:values {
-    if r:name <> "ElectricCharge" and r:amount < 0.001 { set dry to true. }
+  for res in e:consumedresources:values {
+    if res:name <> "ElectricCharge" and res:amount < 0.001 { set dry to true. }
   }
   return dry.
 }
