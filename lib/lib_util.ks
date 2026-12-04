@@ -45,15 +45,16 @@ global function local_g {
   return body:mu / (body:radius + ship:altitude) ^ 2.
 }
 
-// Run every event on every module called modName whose name contains txt.
-// Returns how many events were fired. Event names differ between mods and
-// KSP versions, so matching on part of the name is more robust.
+// Run every event on every module called modName whose name STARTS with
+// txt (case ignored). Starts-with, not contains: "deactivate" contains
+// "activate", and matching that switched already-on antennas off.
+// Returns how many events were fired.
 global function fire_events {
   parameter modName, txt.
   local n is 0.
   for m in ship:modulesnamed(modName) {
     for ev in m:alleventnames {
-      if ev:tolower:contains(txt:tolower) {
+      if ev:tolower:startswith(txt:tolower) {
         m:doevent(ev).
         set n to n + 1.
       }

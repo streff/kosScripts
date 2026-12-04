@@ -132,7 +132,7 @@ global function deploy_antennas_tagged {
       local m is pt:getmodulebyindex(i).
       if m:name = "ModuleRTAntenna" or m:name = "ModuleDeployableAntenna" {
         for ev in m:alleventnames {
-          if ev:tolower:contains("activate") or ev:tolower:contains("extend") {
+          if ev:tolower:startswith("activate") or ev:tolower:startswith("extend") {
             m:doevent(ev).
             set n to n + 1.
           }
