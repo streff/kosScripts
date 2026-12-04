@@ -95,9 +95,51 @@ global function max_accel {
 }
 
 // Throttle setting that gives a target thrust-to-weight ratio.
+// Solid boosters (THROTTLELOCK) can't be throttled, so their thrust counts
+// as fixed and only the throttleable engines are adjusted.
 global function twr_throttle {
   parameter twr.
-  local f is usable_thrust().
-  if f <= 0 { return 1. }
-  return min(1, max(0, twr * ship:mass * local_g() / f)).
+  local fixedF is 0.
+  local varF is 0.
+  for e in ship:engines {
+    if e:ignition and not engine_starved(e) {
+      if e:throttlelock { set fixedF to fixedF + e:thrust. }
+      else { set varF to varF + e:availablethrust. }
+    }
+  }
+  if varF <= 0 { return 1. }
+  return min(1, max(0, (twr * ship:mass * local_g() - fixedF) / varF)).
+}
+
+// Light the liquid engines of the next stage while still held by launch
+// clamps, and wait until they're near full thrust, so boosters and clamp
+// release don't fire before the main engine has spooled up.
+// Only does anything if the next stage has unlit throttleable engines and
+// also has boosters or clamps. Returns true if it pre-lit anything; the
+// caller then stages to light the boosters and drop the clamps.
+global function prespool {
+  parameter timeout is 8.
+  local nextStage is stage:number - 1.
+  local liquids is list().
+  local boosters is false.
+  for e in ship:engines {
+    if e:stage = nextStage and not e:ignition {
+      if e:throttlelock { set boosters to true. } else { liquids:add(e). }
+    }
+  }
+  local clamps is ship:modulesnamed("LaunchClamp"):length > 0.
+  if liquids:length = 0 or not (boosters or clamps) { return false. }
+  for e in liquids { e:activate(). }
+  local t0 is time:seconds.
+  local allUp is false.
+  until allUp or time:seconds > t0 + timeout {
+    set allUp to true.
+    for e in liquids {
+      if e:availablethrust > 0 and e:thrust < 0.9 * e:availablethrust { set allUp to false. }
+    }
+    wait 0.1.
+  }
+  say("Main engine at " + round(100 * usable_thrust() / max(ship:availablethrust, 0.01)) + "% after "
+    + round(time:seconds - t0, 1) + " s", false).
+  return true.
 }

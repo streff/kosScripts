@@ -13,6 +13,11 @@
 //              can never fire the upper-stage separation by mistake.
 //              Leave out to press each fairing's deploy button instead.
 //   minStage   never auto-stage below this stage number   (0)
+//   spool      light the liquid engines first and wait for them to reach
+//              ~90% thrust before releasing the clamps / lighting the
+//              boosters (true)
+//   log        detailed CSV log to 0:/logs/launch_<time>.csv (true):
+//              10 rows/s for the first 15 s, then 2 rows/s
 // FAR makes aerodynamics harsher than stock, so if a rocket flips, try a
 // larger shape (e.g. 0.6) or a lower maxTwr first.
 // Airless bodies (Mun, Minmus): heights are measured from the ground
@@ -40,6 +45,7 @@ local function main {
   local maxTwr is opt(p, "maxTwr", 2.0).
   local fairingAlt is opt(p, "fairings", atm * 0.85).
   local minStage is opt(p, "minStage", 0).
+  local doLog is opt(p, "log", true).
 
   if ship:periapsis > max(atm, safe_low_alt() * 0.5) and ship:status = "ORBITING" {
     say("Already in orbit - skipping launch").
@@ -73,6 +79,31 @@ local function main {
     return pch.
   }
 
+  // --- Logging -----------------------------------------------------------
+  local liftT is time:seconds.
+  local lastLog is 0.
+  local function lrow {
+    parameter phase, ev is "".
+    if not doLog { return. }
+    local fast is time:seconds - liftT < 15.
+    if ev = "" and time:seconds - lastLog < 0.5 and not (fast and time:seconds - lastLog >= 0.1) { return. }
+    local pitchAct is 90 - vang(up:vector, ship:facing:vector).
+    local aoa is 0.
+    if ship:velocity:surface:mag > 1 { set aoa to vang(ship:facing:vector, ship:srfprograde:vector). }
+    local wgt is ship:mass * local_g().
+    tlog(round(missiontime, 2) + "," + phase + "," + round(ship:altitude) + "," + round(alt:radar, 1) + ","
+      + round(ship:verticalspeed, 2) + "," + round(ship:velocity:surface:mag, 1) + ","
+      + round(ship:apoapsis) + "," + round(ship:periapsis) + "," + round(pitch_now(), 1) + ","
+      + round(pitchAct, 1) + "," + round(aoa, 1) + "," + round(ship:q * constant:atmtokpa, 2) + ","
+      + round(throttle, 3) + "," + round(ship:thrust / wgt, 2) + "," + stage:number + ","
+      + round(ship:mass, 2) + "," + ev).
+    set lastLog to time:seconds.
+  }
+  if doLog {
+    tlog_start("launch", "t,phase,alt,radar,vs,srfSpeed,ap,pe,pitchWant,pitchAct,aoa,qKpa,throttle,twr,stage,mass,event").
+    say("Logging to " + TLOG_NAME, false).
+  }
+
   sas off.
   // Throttle stays at 0 through the countdown: on the Mun the lander's
   // engine is still lit from landing, so full throttle here meant lift-off
@@ -86,7 +117,21 @@ local function main {
       say("Launch in " + i).
       wait 1.
     }
+    set liftT to time:seconds.
+    if opt(p, "spool", true) {
+      // Full throttle before anything lights, so liquid engines start
+      // spooling at once (it was 0 here, which made the drop worse).
+      set tset to 1.
+      if prespool() {
+        lrow("pad", "liquid engines up to thrust").
+        wait until stage:ready.
+        stage.
+        lrow("pad", "stage: boosters + clamps").
+      }
+    }
+    set tset to 1.
     ensure_thrust(minStage).
+    lrow("pad", "liftoff").
   }
   set tset to 1.
   local gearUp is false.
@@ -94,8 +139,9 @@ local function main {
   clearscreen.
   // Climb until the apoapsis reaches the target.
   until ship:apoapsis >= tgtAlt {
-    auto_stage(minStage).
-    try_jettison().
+    if auto_stage(minStage) { lrow("ascent", "staged to " + stage:number). }
+    if not fairingsDone and try_jettison() { lrow("ascent", "fairings"). }
+    lrow("ascent").
     if not gearUp and alt:radar > 100 {
       gear off.
       set gearUp to true.
@@ -118,7 +164,8 @@ local function main {
   // Coast out of the atmosphere, topping up the apoapsis lost to drag.
   lock steering to ship:srfprograde.
   until ship:altitude > atm {
-    try_jettison().
+    if not fairingsDone and try_jettison() { lrow("coast", "fairings"). }
+    lrow("coast").
     if ship:apoapsis < tgtAlt * 0.995 { set tset to 0.2. } else { set tset to 0. }
     show(1, "Stage", "coasting").
     show(2, "Altitude", round(ship:altitude)).
